@@ -1,0 +1,107 @@
+# FloatHome
+
+给 LiveContainer 用的极简悬浮球插件：屏幕上常驻一个仿 iOS 辅助触控的白色小圆点，**点一下退出当前容器回到 LiveContainer**；多任务窗口在前台时，同时隐藏 LiveContainer 自己的多任务快捷栏与窗口栏，只留下这个小圆点。
+
+## 功能
+
+| 场景 | 小白点 | 单击 | 长按 |
+| --- | --- | --- | --- |
+| LiveContainer 首页 | 显示 | 无动作（轻微反馈） | 打开设置 |
+| 多任务任务窗口在前台 | 显示；同时隐藏快捷栏与窗口栏并铺满 | 最小化任务窗口，回首页，进程保留 | 打开设置 |
+| 经典单任务 Guest | 显示 | 退出容器，回 LiveContainer 首页 | 打开设置 |
+| 插件总开关关闭 | 缩小为设置入口点 | 无动作 | 打开设置 |
+| LiveProcess 子进程 | 不创建 | — | — |
+
+- 小白点可拖动，松手自动吸附左右边缘，位置会记住。
+- 静止 4 秒后略微变淡，触摸即恢复。
+- 支持深色/浅色模式、减少动态效果、VoiceOver。
+- 设置页只有一个总开关，以及版本和操作说明。
+
+## 明确隐藏的范围
+
+- 隐藏：LiveContainer 的多任务**快捷栏**（右侧/左侧悬浮 Dock）和多任务**窗口栏**（标题、关闭/最大化/最小化/画中画按钮、缩放手柄、边框圆角），并把窗口最大化铺满。
+- 不隐藏：LiveContainer 底部的「源 / App / 模块 / 设置」导航、导航栏、状态栏和 App 列表。
+- 回到 LiveContainer 首页时恢复快捷栏，否则没有入口切回后台任务。
+
+## 安装
+
+有两种用法，按需要选择：
+
+### A. 只在经典单任务 Guest 里用（不需要开发者开关）
+
+1. 在 LiveContainer 的 Tweaks 页面新建插件文件夹 `FloatHome`，导入 `FloatHome.dylib`。
+2. 执行 LC 的签名操作。
+3. 在目标 App 的设置里选择 `FloatHome` 插件文件夹，并确保该 App 没有禁用 TweakLoader。
+4. 以经典单任务模式启动，Guest 内出现小白点；单击回 LC 首页，长按进设置。
+
+### B. 宿主 + 多任务隐藏（推荐完整用法）
+
+1. 先用 A 的方式得到**已签名**的 `FloatHome.dylib`。
+2. 把签名后的 dylib 复制到 LiveContainer 的全局插件目录：
+   - 私有安装：`LiveContainer/Documents/Tweaks/`
+   - 共享 App Group 安装：`LiveContainer/Tweaks/`
+3. 打开 LiveContainer 的隐藏开发者选项：设置页连续点击版本号 5 次，打开 **Load Tweaks to LiveContainer Itself**。
+4. 完全退出并重新打开 LiveContainer。
+5. 首页出现小白点。打开一个多任务窗口后，快捷栏和窗口栏会被收起，只剩小白点。
+
+> 该开发者开关会把全局 Tweaks 目录里的**所有**插件都加载进 LiveContainer 宿主，不只 FloatHome。若宿主无法启动，用「文件」App 删除全局目录里的 `FloatHome.dylib` 后重启。
+
+> 如果全局目录里的 dylib 没有签名、或 LC 的签名工具不覆盖全局目录，Guest 可能加载失败。此时回到 A 的方式，或在 LC 中重新签名后再复制。
+
+## 使用
+
+- **单击**：退出当前容器，返回 LiveContainer。
+  - 经典单任务模式：LiveContainer 会重启一次进程，当前 App 被结束，数据保留。
+  - 多任务模式：当前任务窗口被最小化，进程继续在后台运行。
+  - 已经在 LiveContainer 首页时没有可退出的容器，只给一次轻微反馈。
+- **长按**：打开 FloatHome 设置（总开关、版本、操作说明）。
+- **拖动**：移动位置，松手吸附到最近的屏幕边缘。
+- 关闭总开关后小白点缩成一个小入口点，长按仍能打开设置，避免关掉后无法恢复。
+
+## 构建
+
+需要 macOS + Xcode 的 iPhoneOS SDK：
+
+```sh
+sh Build/build.sh dist/FloatHome.dylib
+sh Tests/verify.sh dist/FloatHome.dylib
+```
+
+在没有 iOS SDK 的机器上可以跑一次仅语法检查（使用 `Tests/stubs` 里的最小桩，不产出二进制）：
+
+```sh
+sh Tests/syntax-check.sh
+```
+
+GitHub Actions（macOS 15）会在推送到 `main` 时编译并上传 `FloatHome-dylib` artifact，不会自动发布 Release。
+
+## 兼容性与限制
+
+- iOS 16.0+，arm64，仅支持 LiveContainer 的经典单任务与虚拟窗口多任务。
+- iPad 的 `nativeWindow` 系统窗口模式：小白点留在 LiveContainer 主窗口，不会跟随独立系统窗口，因此不接管其界面。
+- 多任务隐藏依赖 LiveContainer 的 `MultitaskDockManager` / `DecoratedAppSceneViewController` 运行时接口。LiveContainer 升级后若接口变化，插件会**失败即不接管**：小白点仍可用，但不会隐藏任何界面。
+- LiveProcess 子进程内不创建 UI，避免同一屏幕出现两个小白点。
+- 若同时安装了 LCFloatingMenu（检测到 `FMManager`），FloatHome 会保持休眠，避免双悬浮球。
+- 快捷栏的侧边手势仍可能被 LiveContainer 短暂唤出，周期检查会再次收起。
+- 真机上的触感、玻璃观感、旋转和窗口几何仍需安装后验收；CI 编译通过不等于真机行为正确。
+
+## 真机验收清单
+
+- [ ] LiveContainer 首页能看到小白点，长按能打开设置，单击只给反馈。
+- [ ] 经典 Guest 单击后回到 LiveContainer 首页，重新启动 Guest 后小白点重新出现。
+- [ ] 多任务打开一个 App 后，快捷栏、标题栏、窗口按钮和缩放手柄消失，窗口铺满。
+- [ ] 多任务下单击小白点回到首页，任务仍在后台，快捷栏恢复，可以再次打开。
+- [ ] 关闭总开关后 LC 原生界面恢复，小白点变成小入口点；再次长按能打开并重新开启。
+- [ ] 底部「源 / App / 模块 / 设置」导航在任何状态下都不受影响。
+- [ ] 旋转、横屏、深色模式、减少动态效果下位置与外观正常。
+- [ ] 同一时间只有一个小白点。
+
+## 卸载
+
+1. 删除 `FloatHome.dylib`（或改成 `.disabled` 后缀）。
+2. 关闭 **Load Tweaks to LiveContainer Itself**（可选）。
+3. 完全重启 LiveContainer。
+
+## 许可
+
+MIT。LiveContainer 内部的类名和选择器仅作为运行时兼容接口使用。

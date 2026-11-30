@@ -1,0 +1,41 @@
+name: Build FloatHome dylib
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'FloatHome/**'
+      - 'Build/**'
+      - 'Tests/**'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: floathome-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile iOS arm64 dylib
+        shell: bash
+        run: sh Build/build.sh dist/FloatHome.dylib
+
+      - name: Verify binary and source contracts
+        shell: bash
+        run: sh Tests/verify.sh dist/FloatHome.dylib
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FloatHome-dylib
+          path: dist/FloatHome.dylib
+          if-no-files-found: error
+          retention-days: 14

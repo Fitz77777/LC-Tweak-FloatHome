@@ -1,0 +1,8 @@
+dist/
+build/
+*.dSYM/
+*.dSYM.zip
+.DS_Store
+xcuserdata/
+*.xcworkspace/xcuserdata/
+.idea/
