@@ -24,6 +24,10 @@ grep -Fq 'LCHideCollapsedDock' "$ROOT/FloatHome/FHHider.m" \
     || fail "the collapsed dock preference is missing"
 grep -Fq 'minimizeWindow' "$ROOT/FloatHome/FHExit.m" \
     || fail "multitask return must minimize, not close, tasks"
+grep -Fq 'onDoubleTap' "$ROOT/FloatHome/FHDot.m" \
+    || fail "the double-tap gesture is missing"
+grep -Fq 'peekDock' "$ROOT/FloatHome/FHPlugin.m" \
+    || fail "double-tap must invoke the multitask peek"
 
 if grep -Eq 'LCOrbit' "$ROOT"/FloatHome/*.m "$ROOT"/FloatHome/*.h; then
     fail "this project must stay independent from the reference repository"

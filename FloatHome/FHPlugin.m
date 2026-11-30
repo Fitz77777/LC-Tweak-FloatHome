@@ -79,6 +79,9 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
     self.dotController.onTap = ^{
         [weakSelf handleTap];
     };
+    self.dotController.onDoubleTap = ^{
+        [weakSelf handleDoubleTap];
+    };
     self.dotController.onLongPress = ^{
         [weakSelf handleLongPress];
     };
@@ -243,6 +246,9 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
         [self.dotController.dotView flashUnavailable];
         return;
     }
+    if (self.mode == FHPluginModeHost) {
+        [self.hider endPeek];
+    }
 
     FHExitOutcome outcome = FHExitToLiveContainer();
     switch (outcome) {
@@ -264,6 +270,21 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
         default:
             [self.dotController.dotView flashUnavailable];
             break;
+    }
+}
+
+- (void)handleDoubleTap {
+    if (!FHPluginEnabled()) {
+        [self.dotController.dotView flashUnavailable];
+        return;
+    }
+    if (self.mode != FHPluginModeHost) {
+        // A classic single-task guest has no other running container.
+        [self.dotController.dotView flashUnavailable];
+        return;
+    }
+    if (![self.hider peekDock]) {
+        [self.dotController.dotView flashUnavailable];
     }
 }
 

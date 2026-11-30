@@ -48,6 +48,7 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
 @property (nonatomic, strong) UIPanGestureRecognizer *pan;
 @property (nonatomic, strong) UILongPressGestureRecognizer *longPress;
 @property (nonatomic, strong) UITapGestureRecognizer *tap;
+@property (nonatomic, strong) UITapGestureRecognizer *doubleTap;
 
 @property (nonatomic, assign) CGFloat baseScale;
 @property (nonatomic, assign) BOOL pressed;
@@ -215,8 +216,13 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
     _longPress.cancelsTouchesInView = YES;
     [self addGestureRecognizer:_longPress];
 
+    _doubleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleDoubleTap:)];
+    _doubleTap.numberOfTapsRequired = 2;
+    [self addGestureRecognizer:_doubleTap];
+
     _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleTap:)];
     _tap.numberOfTapsRequired = 1;
+    [_tap requireGestureRecognizerToFail:_doubleTap];
     [_tap requireGestureRecognizerToFail:_longPress];
     [self addGestureRecognizer:_tap];
 }
@@ -240,6 +246,20 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
     [self feedbackWithStyle:UIImpactFeedbackStyleLight];
     if (self.onTap) {
         self.onTap();
+    }
+}
+
+- (void)handleDoubleTap:(UITapGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateEnded) {
+        return;
+    }
+    if (_dragging || _longPressFired) {
+        return;
+    }
+    [self noteInteraction];
+    [self feedbackWithStyle:UIImpactFeedbackStyleRigid];
+    if (self.onDoubleTap) {
+        self.onDoubleTap();
     }
 }
 
@@ -510,6 +530,7 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
 @interface FHDotController (Private)
 - (void)layoutDotAnimated:(BOOL)animated;
 - (void)notifyTap;
+- (void)notifyDoubleTap;
 - (void)notifyLongPress;
 @end
 
@@ -617,6 +638,9 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
     dot.onTap = ^{
         [weakSelf notifyTap];
     };
+    dot.onDoubleTap = ^{
+        [weakSelf notifyDoubleTap];
+    };
     dot.onLongPress = ^{
         [weakSelf notifyLongPress];
     };
@@ -698,6 +722,12 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
 - (void)notifyTap {
     if (self.onTap) {
         self.onTap();
+    }
+}
+
+- (void)notifyDoubleTap {
+    if (self.onDoubleTap) {
+        self.onDoubleTap();
     }
 }
 

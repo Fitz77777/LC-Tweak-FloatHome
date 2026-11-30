@@ -100,6 +100,7 @@ static UIWindow *FHPreviousKeyWindow;
         cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     } else if (indexPath.row == 1) {
         cell.textLabel.text = @"单击：退出容器并返回 LiveContainer\n"
+                               "双击：显示正在运行的多任务 App\n"
                                "长按：打开 FloatHome 设置\n"
                                "拖动：移动位置，松手后自动吸附屏幕边缘";
     } else {

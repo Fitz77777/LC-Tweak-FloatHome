@@ -54,6 +54,7 @@ static void FHReplaceMethod(Class cls, NSString *selectorName, IMP replacement, 
 @interface FHHider ()
 
 @property (nonatomic, assign, readwrite) BOOL suppressed;
+@property (nonatomic, assign, readwrite) BOOL peeking;
 @property (nonatomic, assign) BOOL started;
 @property (nonatomic, assign) BOOL applying;
 @property (nonatomic, assign) BOOL refreshScheduled;
@@ -61,11 +62,15 @@ static void FHReplaceMethod(Class cls, NSString *selectorName, IMP replacement, 
 @property (nonatomic, strong, nullable) NSNumber *savedCollapsed;
 @property (nonatomic, strong, nullable) NSNumber *savedDockHidden;
 @property (nonatomic, strong, nullable) id savedHideCollapsed;
+@property (nonatomic, strong, nullable) NSTimer *peekTimer;
 
 - (void)scheduleRefresh;
 - (void)applyWindowPass;
 - (void)enforceDockHidden;
 - (void)hideChromeForController:(UIViewController *)controller;
+- (BOOL)hasAnyTask;
+- (void)schedulePeekEnd;
+- (void)peekTimerFired:(NSTimer *)timer;
 
 @end
 
@@ -73,7 +78,7 @@ static void FHReplaceMethod(Class cls, NSString *selectorName, IMP replacement, 
 
 static void FHShowDockHook(id dock, SEL command) {
     FHHider *hider = [FHHider shared];
-    if (hider.suppressed) {
+    if (hider.suppressed && !hider.peeking) {
         [hider enforceDockHidden];
     } else if (FHOriginalShowDock) {
         ((void (*)(id, SEL))FHOriginalShowDock)(dock, command);
@@ -83,7 +88,7 @@ static void FHShowDockHook(id dock, SEL command) {
 
 static void FHShowFromHiddenHook(id dock, SEL command) {
     FHHider *hider = [FHHider shared];
-    if (hider.suppressed) {
+    if (hider.suppressed && !hider.peeking) {
         [hider enforceDockHidden];
     } else if (FHOriginalShowFromHidden) {
         ((void (*)(id, SEL))FHOriginalShowFromHidden)(dock, command);
@@ -93,7 +98,7 @@ static void FHShowFromHiddenHook(id dock, SEL command) {
 
 static void FHToggleDockHook(id dock, SEL command) {
     FHHider *hider = [FHHider shared];
-    if (hider.suppressed) {
+    if (hider.suppressed && !hider.peeking) {
         [hider enforceDockHidden];
     } else if (FHOriginalToggleDock) {
         ((void (*)(id, SEL))FHOriginalToggleDock)(dock, command);
@@ -196,24 +201,23 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
         return;
     }
 
-    BOOL hasVisibleWindow = NO;
-    for (UIViewController *controller in FHMultitaskWindowControllers()) {
-        if (FHMultitaskWindowVisible(controller)) {
-            hasVisibleWindow = YES;
-            break;
-        }
-    }
-
-    if (!hasVisibleWindow) {
+    NSArray<UIViewController *> *controllers = FHMultitaskWindowControllers();
+    if (controllers.count == 0) {
         [self setSuppressed:NO];
         return;
     }
+
     if (!self.suppressed) {
-        [self applySuppression];
-    } else {
-        // Pick up tasks that appeared while suppression was already active,
-        // and put the dock back if an edge gesture or a Swift call showed it.
-        [self applyWindowPass];
+        // Hide the dock as soon as any task exists, even before its window
+        // becomes visible. Double-tap brings it back temporarily.
+        [self setSuppressed:YES];
+        return;
+    }
+
+    // Pick up tasks that appeared while suppression was already active and
+    // keep their window chrome hidden.
+    [self applyWindowPass];
+    if (!self.peeking) {
         [self enforceDockHidden];
     }
 }
@@ -221,6 +225,66 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
 - (void)restore {
     self.armed = NO;
     [self setSuppressed:NO];
+}
+
+- (BOOL)hasAnyTask {
+    return FHMultitaskWindowControllers().count > 0;
+}
+
+- (BOOL)peekDock {
+    if (!NSThread.isMainThread || !self.armed) {
+        return NO;
+    }
+    [self refresh];
+    if (![self hasAnyTask]) {
+        return NO;
+    }
+    if (self.peeking) {
+        [self endPeek];
+        return YES;
+    }
+
+    self.peeking = YES;
+    id dock = [self dock];
+    FHCallVoidWithBool(dock, FHDockSetCollapsedSelector, NO);
+    FHCallVoidWithBool(dock, FHDockSetHiddenSelector, NO);
+    FHCallVoid(dock, FHDockShowFromHiddenSelector);
+    FHCallVoid(dock, FHDockShowSelector);
+    [self applyWindowPass];
+    [self schedulePeekEnd];
+    return YES;
+}
+
+- (void)endPeek {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self endPeek];
+        });
+        return;
+    }
+    [self.peekTimer invalidate];
+    self.peekTimer = nil;
+    if (!self.peeking) {
+        return;
+    }
+    self.peeking = NO;
+    if (self.suppressed && [self hasAnyTask]) {
+        [self enforceDockHidden];
+        [self applyWindowPass];
+    }
+}
+
+- (void)schedulePeekEnd {
+    [self.peekTimer invalidate];
+    self.peekTimer = [NSTimer scheduledTimerWithTimeInterval:4.0
+                                                      target:self
+                                                    selector:@selector(peekTimerFired:)
+                                                    userInfo:nil
+                                                     repeats:NO];
+}
+
+- (void)peekTimerFired:(NSTimer *)timer {
+    [self endPeek];
 }
 
 - (void)setSuppressed:(BOOL)suppressed {
@@ -321,8 +385,10 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
             return;
         }
         [strongSelf applyWindowPass];
-        [strongSelf enforceDockHidden];
-        FHCallVoid([strongSelf dock], FHDockNotifyCollapseSelector);
+        if (!strongSelf.peeking) {
+            [strongSelf enforceDockHidden];
+            FHCallVoid([strongSelf dock], FHDockNotifyCollapseSelector);
+        }
     });
 }
 
@@ -367,6 +433,9 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
     if (self.applying) {
         return;
     }
+    [self.peekTimer invalidate];
+    self.peekTimer = nil;
+    self.peeking = NO;
     if (!_savedStateValid && !FHDockHooksInstalled) {
         return;
     }
