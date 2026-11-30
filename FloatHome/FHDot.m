@@ -9,8 +9,8 @@ static const CGFloat FHDotVisualSize = 54.0;
 static const CGFloat FHDotCompactScale = 0.26;
 static const CGFloat FHDotEdgePadding = 6.0;
 static const NSTimeInterval FHDotIdleDelay = 4.0;
-static const CGFloat FHDotIdleAlpha = 0.45;
-static const CGFloat FHDotCompactIdleAlpha = 0.85;
+static const CGFloat FHDotIdleAlpha = 0.9;
+static const CGFloat FHDotCompactIdleAlpha = 0.6;
 
 static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
     if (value < lower) {
@@ -44,8 +44,7 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
 @interface FHDotView ()
 
 @property (nonatomic, strong) UIView *body;
-@property (nonatomic, strong) CAGradientLayer *gradient;
-@property (nonatomic, strong) CAGradientLayer *highlight;
+@property (nonatomic, strong) UIView *ring;
 @property (nonatomic, strong) UIPanGestureRecognizer *pan;
 @property (nonatomic, strong) UILongPressGestureRecognizer *longPress;
 @property (nonatomic, strong) UITapGestureRecognizer *tap;
@@ -88,63 +87,49 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
 
 - (void)buildBody {
     _body = [[UIView alloc] initWithFrame:CGRectMake(0, 0, FHDotVisualSize, FHDotVisualSize)];
-    _body.backgroundColor = UIColor.clearColor;
+    _body.backgroundColor = [UIColor colorWithWhite:0.1 alpha:0.55];
     _body.userInteractionEnabled = NO;
     _body.layer.cornerRadius = FHDotVisualSize / 2.0;
+    _body.layer.borderWidth = 1.5;
+    _body.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
     _body.layer.shadowColor = UIColor.blackColor.CGColor;
-    _body.layer.shadowOpacity = 0.22;
-    _body.layer.shadowRadius = 7.0;
-    _body.layer.shadowOffset = CGSizeMake(0, 2.5);
-    _body.layer.borderWidth = 0.6;
+    _body.layer.shadowOpacity = 0.35;
+    _body.layer.shadowRadius = 6.0;
+    _body.layer.shadowOffset = CGSizeMake(0, 2.0);
     [self addSubview:_body];
 
-    _gradient = [CAGradientLayer layer];
-    _gradient.frame = _body.bounds;
-    _gradient.cornerRadius = FHDotVisualSize / 2.0;
-    _gradient.masksToBounds = YES;
-    _gradient.startPoint = CGPointMake(0.2, 0.0);
-    _gradient.endPoint = CGPointMake(0.8, 1.0);
-    [_body.layer addSublayer:_gradient];
-
-    _highlight = [CAGradientLayer layer];
-    _highlight.frame = CGRectInset(_body.bounds, 3.0, 3.0);
-    _highlight.cornerRadius = (FHDotVisualSize - 6.0) / 2.0;
-    _highlight.masksToBounds = YES;
-    _highlight.startPoint = CGPointMake(0.5, 0.0);
-    _highlight.endPoint = CGPointMake(0.5, 0.55);
-    [_body.layer addSublayer:_highlight];
+    // The reference look is a dark translucent disc with one thin white ring.
+    _ring = [[UIView alloc] initWithFrame:CGRectMake(15, 15, 24, 24)];
+    _ring.backgroundColor = UIColor.clearColor;
+    _ring.userInteractionEnabled = NO;
+    _ring.layer.cornerRadius = 12.0;
+    _ring.layer.borderWidth = 2.0;
+    _ring.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.9].CGColor;
+    [_body addSubview:_ring];
 }
 
 - (void)applyStyleAnimated:(BOOL)animated {
     _baseScale = self.isCompact ? FHDotCompactScale : 1.0;
     self.visualRadius = (FHDotVisualSize / 2.0) * _baseScale;
 
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    if (self.isCompact) {
-        _gradient.colors = @[
-            (__bridge id)[UIColor colorWithWhite:0.93 alpha:0.80].CGColor,
-            (__bridge id)[UIColor colorWithWhite:0.66 alpha:0.66].CGColor,
-        ];
-        _highlight.colors = @[
-            (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.22].CGColor,
-            (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
-        ];
-        _body.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
-        _body.layer.shadowOpacity = 0.10;
+    _ring.alpha = self.isCompact ? 0.65 : 1.0;
+    _body.layer.borderColor = [UIColor colorWithWhite:1.0
+                                                alpha:self.isCompact ? 0.28 : 0.35].CGColor;
+    _body.layer.shadowOpacity = self.isCompact ? 0.20 : 0.35;
+
+    CGFloat alpha = self.isCompact ? FHDotCompactIdleAlpha : FHDotIdleAlpha;
+    if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
+        [UIView animateWithDuration:0.25
+                              delay:0
+                            options:(UIViewAnimationOptionBeginFromCurrentState |
+                                     UIViewAnimationOptionAllowUserInteraction)
+                         animations:^{
+                             self.alpha = alpha;
+                         }
+                         completion:nil];
     } else {
-        _gradient.colors = @[
-            (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.98].CGColor,
-            (__bridge id)[UIColor colorWithWhite:0.90 alpha:0.84].CGColor,
-        ];
-        _highlight.colors = @[
-            (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.34].CGColor,
-            (__bridge id)[UIColor colorWithWhite:1.0 alpha:0.0].CGColor,
-        ];
-        _body.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.72].CGColor;
-        _body.layer.shadowOpacity = 0.22;
+        self.alpha = alpha;
     }
-    [CATransaction commit];
 
     [self updateBodyTransformAnimated:animated];
 }
@@ -263,7 +248,7 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
         _longPressFired = YES;
         [self noteInteraction];
         [self setPressed:YES];
-        [self feedbackWithStyle:UIImpactFeedbackStyleMedium];
+        [self feedbackWithStyle:UIImpactFeedbackStyleRigid];
         if (self.onLongPress) {
             self.onLongPress();
         }
@@ -452,7 +437,8 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
 
 - (void)noteInteraction {
     _idleGeneration++;
-    [self setViewAlpha:1.0 animated:YES];
+    CGFloat base = self.isCompact ? FHDotCompactIdleAlpha : FHDotIdleAlpha;
+    [self setViewAlpha:base animated:YES];
     [self scheduleIdleFade];
 }
 

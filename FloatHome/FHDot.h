@@ -22,8 +22,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
-/// The AssistiveTouch-like dot. It handles its own dragging, edge snapping,
-/// idle fade and the single-tap / long-press gestures.
+/// The floating button: a dark translucent disc with one thin white ring.
+/// It handles its own dragging, edge snapping and the single-tap /
+/// long-press gestures.
 @interface FHDotView : UIView
 
 /// YES renders the small, dimmed "settings entry point" used while the

@@ -1,6 +1,6 @@
 # FloatHome
 
-给 LiveContainer 用的极简悬浮球插件：屏幕上常驻一个仿 iOS 辅助触控的白色小圆点，**点一下退出当前容器回到 LiveContainer**；多任务窗口在前台时，同时隐藏 LiveContainer 自己的多任务快捷栏与窗口栏，只留下这个小圆点。
+给 LiveContainer 用的极简悬浮球插件：屏幕上常驻一个深色半透明圆点，中间一圈细白环，**点一下退出当前容器回到 LiveContainer**；多任务窗口在前台时，同时隐藏 LiveContainer 自己的多任务快捷栏与窗口栏，只留下这个圆点。
 
 ## 功能
 

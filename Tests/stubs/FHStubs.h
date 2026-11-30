@@ -335,6 +335,8 @@ typedef NS_ENUM(NSInteger, UIImpactFeedbackStyle) {
     UIImpactFeedbackStyleLight,
     UIImpactFeedbackStyleMedium,
     UIImpactFeedbackStyleHeavy,
+    UIImpactFeedbackStyleRigid,
+    UIImpactFeedbackStyleSoft,
 };
 
 typedef NS_ENUM(NSInteger, UITableViewStyle) {
