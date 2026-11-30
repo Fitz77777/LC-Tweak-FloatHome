@@ -26,6 +26,13 @@
 - 不隐藏：LiveContainer 底部的「源 / App / 模块 / 设置」导航、导航栏、状态栏和 App 列表。
 - 有运行任务时快捷栏保持隐藏（包括 LC 首页）；双击小白点展开自绘的 App 长条；没有任务时恢复 LC 原生状态。
 
+## 隐藏是怎么做的
+
+- 快捷栏：拦截 `showDock` / `showDockFromHidden` / `toggleDockVisibility`，同时**直接隐藏 LC 的 SwiftUI Dock 宿主视图**。即使 LC 从 Swift 直接调用 showDock、绕过 Objective-C 方法替换，宿主视图挂到窗口时也会立即被隐藏。
+- 窗口栏：在 `DecoratedAppSceneViewController` 创建并完成视图搭建时立即隐藏标题栏、窗口按钮和缩放手柄，并把窗口最大化，避免打开 App 时先看到窗口栏。
+- 兜底：保留 0.5 秒周期检查，处理边缘手势唤出、窗口重建或 LC 版本差异。
+- 窗口自身的“放大到全屏”动画仍由 LC 执行。要连这段过渡也去掉，需要进一步接管窗口 layout / scene 几何，复杂度更高，暂未引入。
+
 ## 安装
 
 有两种用法，按需要选择：

@@ -15,10 +15,16 @@ typedef signed char BOOL;
 #define NO ((BOOL)0)
 #define nil ((id)0)
 #define Nil ((Class)0)
+#define NSNotFound ((NSInteger)0x7fffffffffffffffLL)
 typedef long NSInteger;
 typedef unsigned long NSUInteger;
 typedef double NSTimeInterval;
 typedef double CGFloat;
+
+typedef struct {
+    NSUInteger location;
+    NSUInteger length;
+} NSRange;
 
 #define NS_ASSUME_NONNULL_BEGIN
 #define NS_ASSUME_NONNULL_END
@@ -52,9 +58,11 @@ typedef enum {
 
 Method class_getInstanceMethod(Class cls, SEL name);
 const char *class_getName(Class cls);
+BOOL class_addMethod(Class cls, SEL name, IMP imp, const char *types);
 IMP method_getImplementation(Method method);
 IMP method_setImplementation(Method method, IMP imp);
 unsigned int method_getNumberOfArguments(Method method);
+const char *method_getTypeEncoding(Method method);
 Class *objc_copyClassList(unsigned int *outCount);
 id objc_getAssociatedObject(id object, const void *key);
 void objc_setAssociatedObject(id object, const void *key, id value, objc_AssociationPolicy policy);
@@ -131,6 +139,7 @@ typedef struct CGImage *CGImageRef;
 @property (readonly) NSUInteger length;
 + (instancetype)stringWithFormat:(NSString *)format, ...;
 - (BOOL)isEqualToString:(NSString *)other;
+- (NSRange)rangeOfString:(NSString *)searchString;
 - (const char *)UTF8String;
 @end
 
@@ -240,6 +249,7 @@ typedef struct CGImage *CGImageRef;
 void NSLog(NSString *format, ...);
 Class NSClassFromString(NSString *className);
 SEL NSSelectorFromString(NSString *selectorName);
+NSString *NSStringFromClass(Class cls);
 
 /* CoreGraphics */
 typedef struct { CGFloat x; CGFloat y; } CGPoint;
@@ -256,6 +266,10 @@ CGRect CGRectMake(CGFloat x, CGFloat y, CGFloat width, CGFloat height);
 CGRect CGRectInset(CGRect rect, CGFloat dx, CGFloat dy);
 CGFloat CGRectGetMidX(CGRect rect);
 CGFloat CGRectGetMidY(CGRect rect);
+CGFloat CGRectGetMinX(CGRect rect);
+CGFloat CGRectGetMinY(CGRect rect);
+CGFloat CGRectGetMaxX(CGRect rect);
+CGFloat CGRectGetMaxY(CGRect rect);
 CGFloat CGRectGetWidth(CGRect rect);
 CGFloat CGRectGetHeight(CGRect rect);
 BOOL CGRectEqualToRect(CGRect a, CGRect b);

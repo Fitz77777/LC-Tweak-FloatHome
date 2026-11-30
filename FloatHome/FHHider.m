@@ -30,7 +30,15 @@ static IMP FHOriginalToggleDock;
 static IMP FHOriginalHideDock;
 static IMP FHOriginalRemoveRunningApp;
 static IMP FHOriginalAddRunningApp;
+static IMP FHOriginalDidAddSubview;
+static IMP FHOriginalSetupDecoratedView;
 static BOOL FHDockHooksInstalled;
+static BOOL FHWindowHookInstalled;
+static BOOL FHSetupHookInstalled;
+
+static NSString *const FHDockSurfaceHostingNeedle = @"HostingView";
+static NSString *const FHDockSurfaceAnyViewNeedle = @"AnyView";
+static NSString *const FHDecoratedSetupSelector = @"setupDecoratedView";
 
 static BOOL FHMethodAcceptsArguments(Class cls, NSString *selectorName, NSUInteger count) {
     Method method = class_getInstanceMethod(cls, NSSelectorFromString(selectorName));
@@ -61,11 +69,21 @@ static void FHReplaceMethod(Class cls, NSString *selectorName, IMP replacement, 
 @property (nonatomic, strong, nullable) NSNumber *savedCollapsed;
 @property (nonatomic, strong, nullable) NSNumber *savedDockHidden;
 @property (nonatomic, strong, nullable) id savedHideCollapsed;
+@property (nonatomic, weak, nullable) UIView *dockSurface;
+@property (nonatomic, assign) BOOL dockSurfaceWasHidden;
+@property (nonatomic, assign) BOOL dockSurfaceWasInteractive;
 
 - (void)scheduleRefresh;
 - (void)applyWindowPass;
 - (void)enforceDockHidden;
 - (void)hideChromeForController:(UIViewController *)controller;
+- (void)captureWindowStateIfNeeded:(UIViewController *)controller;
+- (void)hideDockSurface;
+- (void)restoreDockSurface;
+- (void)adoptDockSurface:(UIView *)surface;
+- (nullable UIView *)findDockSurface;
+- (void)prepareWindowImmediately:(UIViewController *)window;
+- (void)installDecoratedSetupHook;
 
 @end
 
@@ -122,6 +140,79 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
     [[FHHider shared] scheduleRefresh];
 }
 
+// The dock is a SwiftUI hosting view attached directly to the key window.
+// Hiding the view itself keeps it out of sight even when Swift calls
+// showDock() without going through the Objective-C method table.
+static BOOL FHDockSurfaceCandidate(UIView *view, UIWindow *window) {
+    if (!view || !window || view.superview != window) {
+        return NO;
+    }
+    if (view == window.rootViewController.view) {
+        return NO;
+    }
+    NSString *class = NSStringFromClass(view.class);
+    if ([class rangeOfString:FHDockSurfaceHostingNeedle].location == NSNotFound ||
+        [class rangeOfString:FHDockSurfaceAnyViewNeedle].location == NSNotFound) {
+        return NO;
+    }
+    CGRect frame = view.frame;
+    CGFloat width = CGRectGetWidth(window.bounds);
+    CGFloat height = CGRectGetHeight(window.bounds);
+    BOOL touchesEdge = CGRectGetMinX(frame) <= 12.0 ||
+                       CGRectGetMaxX(frame) >= width - 12.0 ||
+                       CGRectGetMinY(frame) <= 12.0 ||
+                       CGRectGetMaxY(frame) >= height - 12.0;
+    BOOL narrow = CGRectGetWidth(frame) < 220.0 || CGRectGetHeight(frame) < 220.0;
+    return touchesEdge && narrow;
+}
+
+static void FHDidAddSubviewHook(UIWindow *window, SEL command, UIView *subview) {
+    if (FHOriginalDidAddSubview) {
+        ((void (*)(id, SEL, id))FHOriginalDidAddSubview)(window, command, subview);
+    }
+    FHHider *hider = [FHHider shared];
+    if (!hider.armed || window.windowLevel != UIWindowLevelNormal) {
+        return;
+    }
+    if (FHDockSurfaceCandidate(subview, window)) {
+        [hider adoptDockSurface:subview];
+    }
+}
+
+static void FHSetupDecoratedViewHook(UIViewController *window, SEL command) {
+    if (FHOriginalSetupDecoratedView) {
+        ((void (*)(id, SEL))FHOriginalSetupDecoratedView)(window, command);
+    }
+    [[FHHider shared] prepareWindowImmediately:window];
+}
+
+// Add an override to UIWindow instead of swizzling UIView, so only window
+// subview attach events are observed.
+static void FHInstallWindowHook(void) {
+    if (FHWindowHookInstalled) {
+        return;
+    }
+    SEL selector = NSSelectorFromString(@"didAddSubview:");
+    Method inherited = class_getInstanceMethod(UIWindow.class, selector);
+    if (!inherited) {
+        return;
+    }
+    IMP original = method_getImplementation(inherited);
+    BOOL added = class_addMethod(UIWindow.class, selector,
+                                 (IMP)FHDidAddSubviewHook, method_getTypeEncoding(inherited));
+    if (added) {
+        FHOriginalDidAddSubview = original;
+    } else {
+        Method own = class_getInstanceMethod(UIWindow.class, selector);
+        if (!own) {
+            return;
+        }
+        FHOriginalDidAddSubview = method_getImplementation(own);
+        method_setImplementation(own, (IMP)FHDidAddSubviewHook);
+    }
+    FHWindowHookInstalled = YES;
+}
+
 @implementation FHHider
 
 + (instancetype)shared {
@@ -175,6 +266,8 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
                         (IMP)FHAddRunningAppHook, &FHOriginalAddRunningApp);
     }
 
+    FHInstallWindowHook();
+    [self installDecoratedSetupHook];
     FHDockHooksInstalled = YES;
     _started = YES;
     return YES;
@@ -195,6 +288,9 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
         [self setSuppressed:NO];
         return;
     }
+    // The decorated window class can load after the first start; retry here.
+    FHInstallWindowHook();
+    [self installDecoratedSetupHook];
 
     NSArray<UIViewController *> *controllers = FHMultitaskWindowControllers();
     if (controllers.count == 0) {
@@ -273,6 +369,7 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
     FHCallVoidWithBool(dock, FHDockSetCollapsedSelector, YES);
     FHCallVoidWithBool(dock, FHDockSetHiddenSelector, YES);
     FHCallVoid(dock, FHDockHideToSideSelector);
+    [self hideDockSurface];
 }
 
 - (void)applySuppression {
@@ -328,20 +425,25 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
         if (!FHMultitaskWindowVisible(controller)) {
             continue;
         }
-        if (!objc_getAssociatedObject(controller, &FHMaximizedStateKey)) {
-            BOOL wasMaximized = FHCallBool(controller, FHWindowIsMaximizedSelector);
-            objc_setAssociatedObject(controller, &FHMaximizedStateKey,
-                                     @(wasMaximized), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            UIView *view = FHCallObject(controller, @"view");
-            CGFloat radius = view.layer.cornerRadius;
-            objc_setAssociatedObject(controller, &FHCornerRadiusStateKey,
-                                     @(radius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
+        [self captureWindowStateIfNeeded:controller];
         if (!FHCallBool(controller, FHWindowIsMaximizedSelector)) {
             FHCallVoid(controller, FHWindowMaximizeSelector);
         }
         [self hideChromeForController:controller];
     }
+}
+
+- (void)captureWindowStateIfNeeded:(UIViewController *)controller {
+    if (objc_getAssociatedObject(controller, &FHMaximizedStateKey)) {
+        return;
+    }
+    BOOL wasMaximized = FHCallBool(controller, FHWindowIsMaximizedSelector);
+    objc_setAssociatedObject(controller, &FHMaximizedStateKey,
+                             @(wasMaximized), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIView *view = FHCallObject(controller, @"view");
+    CGFloat radius = view.layer.cornerRadius;
+    objc_setAssociatedObject(controller, &FHCornerRadiusStateKey,
+                             @(radius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void)hideChromeForController:(UIViewController *)controller {
@@ -360,10 +462,115 @@ static void FHAddRunningAppHook(id dock, SEL command, id appInfo, id uuid, id vi
     }
 }
 
+#pragma mark - SwiftUI dock surface
+
+- (UIView *)findDockSurface {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) {
+            continue;
+        }
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            if (window.windowLevel != UIWindowLevelNormal) {
+                continue;
+            }
+            for (UIView *view in window.subviews) {
+                if (FHDockSurfaceCandidate(view, window)) {
+                    return view;
+                }
+            }
+        }
+    }
+    return nil;
+}
+
+- (void)hideDockSurface {
+    if (!self.armed) {
+        return;
+    }
+    UIView *surface = self.dockSurface;
+    if (!surface || surface.superview == nil) {
+        surface = [self findDockSurface];
+        if (!surface) {
+            return;
+        }
+        self.dockSurfaceWasHidden = surface.hidden;
+        self.dockSurfaceWasInteractive = surface.userInteractionEnabled;
+        self.dockSurface = surface;
+    }
+    surface.hidden = YES;
+    surface.userInteractionEnabled = NO;
+}
+
+- (void)adoptDockSurface:(UIView *)surface {
+    if (!surface || !self.armed) {
+        return;
+    }
+    if (self.dockSurface != surface) {
+        self.dockSurfaceWasHidden = surface.hidden;
+        self.dockSurfaceWasInteractive = surface.userInteractionEnabled;
+        self.dockSurface = surface;
+    }
+    surface.hidden = YES;
+    surface.userInteractionEnabled = NO;
+}
+
+- (void)restoreDockSurface {
+    UIView *surface = self.dockSurface;
+    if (!surface) {
+        return;
+    }
+    surface.hidden = self.dockSurfaceWasHidden;
+    surface.userInteractionEnabled = self.dockSurfaceWasInteractive;
+    self.dockSurface = nil;
+}
+
+#pragma mark - Immediate window preparation
+
+- (void)prepareWindowImmediately:(UIViewController *)window {
+    if (!self.armed || !window) {
+        return;
+    }
+    [self captureWindowStateIfNeeded:window];
+    [self hideChromeForController:window];
+    [self hideDockSurface];
+
+    if (!FHCallBool(window, FHWindowIsMaximizedSelector)) {
+        UIView *view = FHCallObject(window, @"view");
+        if (view.window) {
+            FHCallVoid(window, FHWindowMaximizeSelector);
+        } else {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (!self.armed) {
+                    return;
+                }
+                if (!FHCallBool(window, FHWindowIsMaximizedSelector)) {
+                    FHCallVoid(window, FHWindowMaximizeSelector);
+                }
+            });
+        }
+    } else {
+        FHCallVoid(window, FHWindowUpdateConstraintsSelector);
+    }
+}
+
+- (void)installDecoratedSetupHook {
+    if (FHSetupHookInstalled) {
+        return;
+    }
+    Class windowClass = FHClassWithSuffix(@"DecoratedAppSceneViewController");
+    if (!windowClass || !FHMethodAcceptsArguments(windowClass, FHDecoratedSetupSelector, 0)) {
+        return;
+    }
+    FHReplaceMethod(windowClass, FHDecoratedSetupSelector,
+                    (IMP)FHSetupDecoratedViewHook, &FHOriginalSetupDecoratedView);
+    FHSetupHookInstalled = YES;
+}
+
 - (void)removeSuppression {
     if (self.applying) {
         return;
     }
+    [self restoreDockSurface];
     if (!_savedStateValid && !FHDockHooksInstalled) {
         return;
     }

@@ -7,13 +7,13 @@
 #import <objc/message.h>
 #include <stdbool.h>
 
-static const CGFloat FHBarWidth = 72.0;
-static const CGFloat FHBarRowHeight = 60.0;
+static const CGFloat FHBarWidth = 54.0;
+static const CGFloat FHBarRowHeight = 52.0;
 static const CGFloat FHBarIconSize = 34.0;
 static const CGFloat FHBarTopInset = 12.0;
 static const CGFloat FHBarFooterHeight = 52.0;
 static const CGFloat FHBarMaxHeightRatio = 0.72;
-static const CGFloat FHBarMinHeight = 124.0;
+static const CGFloat FHBarMinHeight = 116.0;
 static const NSTimeInterval FHBarMorphDuration = 0.36;
 static const NSTimeInterval FHBarContentDuration = 0.18;
 
@@ -460,7 +460,7 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
 
     UIImage *iconImage = FHIconForBundle(bundle);
     UIImageView *iconView = [[UIImageView alloc] initWithFrame:
-        CGRectMake((FHBarWidth - FHBarIconSize) / 2.0, 7.0, FHBarIconSize, FHBarIconSize)];
+        CGRectMake((FHBarWidth - FHBarIconSize) / 2.0, 9.0, FHBarIconSize, FHBarIconSize)];
     iconView.userInteractionEnabled = NO;
     iconView.clipsToBounds = YES;
     iconView.layer.cornerRadius = 8.0;
@@ -489,7 +489,7 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
     [row.view addSubview:iconButton];
 
     UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
-    close.frame = CGRectMake(FHBarWidth - 28.0, 0.0, 20.0, 20.0);
+    close.frame = CGRectMake(FHBarWidth - 26.0, 1.0, 20.0, 20.0);
     close.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.72];
     close.layer.cornerRadius = 10.0;
     close.layer.borderWidth = 1.0;
@@ -506,17 +506,7 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
     forControlEvents:UIControlEventTouchUpInside];
     [row.view addSubview:close];
 
-    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(4.0, 44.0, FHBarWidth - 8.0, 12.0)];
-    label.text = row.title;
-    label.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightMedium];
-    label.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
-    label.textAlignment = NSTextAlignmentCenter;
-    label.lineBreakMode = NSLineBreakByTruncatingTail;
-    label.numberOfLines = 1;
-    label.userInteractionEnabled = NO;
-    [row.view addSubview:label];
-
-    UIView *activeDot = [[UIView alloc] initWithFrame:CGRectMake(FHBarWidth - 24.0, 36.0, 7.0, 7.0)];
+    UIView *activeDot = [[UIView alloc] initWithFrame:CGRectMake(FHBarWidth - 17.0, 35.0, 7.0, 7.0)];
     activeDot.backgroundColor = UIColor.systemGreenColor;
     activeDot.layer.cornerRadius = 3.5;
     activeDot.layer.borderWidth = 1.5;
@@ -525,8 +515,8 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
     [row.view addSubview:activeDot];
     row.activeDot = activeDot;
 
-    UIView *separator = [[UIView alloc] initWithFrame:CGRectMake(10.0, FHBarRowHeight - 0.5,
-                                                                 FHBarWidth - 20.0, 0.5)];
+    UIView *separator = [[UIView alloc] initWithFrame:CGRectMake(8.0, FHBarRowHeight - 0.5,
+                                                                 FHBarWidth - 16.0, 0.5)];
     separator.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
     separator.userInteractionEnabled = NO;
     [row.view addSubview:separator];
