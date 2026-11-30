@@ -7,13 +7,13 @@
 #import <objc/message.h>
 #include <stdbool.h>
 
-static const CGFloat FHBarWidth = 86.0;
-static const CGFloat FHBarRowHeight = 66.0;
-static const CGFloat FHBarIconSize = 42.0;
+static const CGFloat FHBarWidth = 72.0;
+static const CGFloat FHBarRowHeight = 60.0;
+static const CGFloat FHBarIconSize = 34.0;
 static const CGFloat FHBarTopInset = 12.0;
 static const CGFloat FHBarFooterHeight = 52.0;
 static const CGFloat FHBarMaxHeightRatio = 0.72;
-static const CGFloat FHBarMinHeight = 130.0;
+static const CGFloat FHBarMinHeight = 124.0;
 static const NSTimeInterval FHBarMorphDuration = 0.36;
 static const NSTimeInterval FHBarContentDuration = 0.18;
 
@@ -463,7 +463,7 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
         CGRectMake((FHBarWidth - FHBarIconSize) / 2.0, 7.0, FHBarIconSize, FHBarIconSize)];
     iconView.userInteractionEnabled = NO;
     iconView.clipsToBounds = YES;
-    iconView.layer.cornerRadius = 10.0;
+    iconView.layer.cornerRadius = 8.0;
     iconView.layer.cornerCurve = kCACornerCurveContinuous;
     if (iconImage) {
         iconView.image = iconImage;
@@ -489,13 +489,13 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
     [row.view addSubview:iconButton];
 
     UIButton *close = [UIButton buttonWithType:UIButtonTypeCustom];
-    close.frame = CGRectMake(FHBarWidth - 36.0, 0.0, 24.0, 24.0);
+    close.frame = CGRectMake(FHBarWidth - 28.0, 0.0, 20.0, 20.0);
     close.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.72];
-    close.layer.cornerRadius = 12.0;
+    close.layer.cornerRadius = 10.0;
     close.layer.borderWidth = 1.0;
     close.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
     close.tintColor = UIColor.whiteColor;
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:10.0
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:9.0
                                                                                        weight:UIImageSymbolWeightBold];
     [close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:config]
            forState:UIControlStateNormal];
@@ -506,9 +506,9 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
     forControlEvents:UIControlEventTouchUpInside];
     [row.view addSubview:close];
 
-    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(5.0, 51.0, FHBarWidth - 10.0, 12.0)];
+    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(4.0, 44.0, FHBarWidth - 8.0, 12.0)];
     label.text = row.title;
-    label.font = [UIFont systemFontOfSize:10.0 weight:UIFontWeightMedium];
+    label.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightMedium];
     label.textColor = [UIColor colorWithWhite:1.0 alpha:0.92];
     label.textAlignment = NSTextAlignmentCenter;
     label.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -516,9 +516,9 @@ static UIImage *FHIconForBundle(NSBundle *bundle);
     label.userInteractionEnabled = NO;
     [row.view addSubview:label];
 
-    UIView *activeDot = [[UIView alloc] initWithFrame:CGRectMake(FHBarWidth - 30.0, 40.0, 8.0, 8.0)];
+    UIView *activeDot = [[UIView alloc] initWithFrame:CGRectMake(FHBarWidth - 24.0, 36.0, 7.0, 7.0)];
     activeDot.backgroundColor = UIColor.systemGreenColor;
-    activeDot.layer.cornerRadius = 4.0;
+    activeDot.layer.cornerRadius = 3.5;
     activeDot.layer.borderWidth = 1.5;
     activeDot.layer.borderColor = [UIColor colorWithWhite:0.0 alpha:0.45].CGColor;
     activeDot.userInteractionEnabled = NO;
