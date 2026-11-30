@@ -20,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)detach;
 - (void)refreshLayout;
 - (void)setDotHidden:(BOOL)hidden;
+- (nullable UIView *)overlayHostView;
 
 @end
 
@@ -40,6 +41,12 @@ NS_ASSUME_NONNULL_BEGIN
               animated:(BOOL)animated;
 - (void)noteInteraction;
 - (void)flashUnavailable;
+
+/// The visual disc in another view's coordinates, used as the morph origin.
+- (CGRect)bodyFrameInView:(UIView *)view;
+- (BOOL)isOnLeftEdge;
+/// Hides the disc while the app switcher occupies the same place.
+- (void)setMenuExpanded:(BOOL)expanded;
 
 @end
 

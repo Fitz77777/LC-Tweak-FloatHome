@@ -14,12 +14,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) BOOL armed;
 @property (nonatomic, readonly) BOOL suppressed;
 
-/// Temporarily shows LiveContainer's multitask quick bar so the user can
-/// switch to an already-running App. Returns NO when no task exists.
-@property (nonatomic, readonly) BOOL peeking;
-- (BOOL)peekDock;
-- (void)endPeek;
-
 /// Installs the small dock hooks. Returns NO when the LiveContainer build
 /// does not expose the required methods.
 - (BOOL)start;

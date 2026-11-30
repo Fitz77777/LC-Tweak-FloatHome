@@ -26,8 +26,10 @@ grep -Fq 'minimizeWindow' "$ROOT/FloatHome/FHExit.m" \
     || fail "multitask return must minimize, not close, tasks"
 grep -Fq 'onDoubleTap' "$ROOT/FloatHome/FHDot.m" \
     || fail "the double-tap gesture is missing"
-grep -Fq 'peekDock' "$ROOT/FloatHome/FHPlugin.m" \
-    || fail "double-tap must invoke the multitask peek"
+grep -Fq 'presentInView' "$ROOT/FloatHome/FHPlugin.m" \
+    || fail "double-tap must present the custom app switcher"
+grep -Fq 'FHSwitcher.m' "$ROOT/Build/build.sh" \
+    || fail "the app switcher must be part of the dylib"
 
 if grep -Eq 'LCOrbit' "$ROOT"/FloatHome/*.m "$ROOT"/FloatHome/*.h; then
     fail "this project must stay independent from the reference repository"
@@ -54,7 +56,8 @@ if [ -n "$BINARY" ]; then
             '_OBJC_CLASS_$_FHDotController' \
             '_OBJC_CLASS_$_FHDotView' \
             '_OBJC_CLASS_$_FHHider' \
-            '_OBJC_CLASS_$_FHSettings'
+            '_OBJC_CLASS_$_FHSettings' \
+            '_OBJC_CLASS_$_FHSwitcher'
         do
             printf '%s\n' "$SYMBOLS" | grep -Fq "$symbol" \
                 || fail "missing symbol $symbol"

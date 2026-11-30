@@ -26,6 +26,8 @@ typedef double CGFloat;
 #define nonnull
 #define NS_ENUM(_type, _name) enum _name : _type _name; enum _name : _type
 #define NS_OPTIONS(_type, _name) enum _name : _type _name; enum _name : _type
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
+#define MAX(a, b) (((a) > (b)) ? (a) : (b))
 
 typedef void (^dispatch_block_t)(void);
 typedef void *dispatch_queue_t;
@@ -118,6 +120,13 @@ typedef struct {
 @property (readonly) NSInteger row;
 @end
 
+@interface NSSet<__covariant ObjectType> : NSObject <NSFastEnumeration>
+@property (readonly) NSUInteger count;
+- (BOOL)containsObject:(ObjectType)object;
+@end
+
+typedef struct CGImage *CGImageRef;
+
 @interface NSString : NSObject <NSFastEnumeration>
 @property (readonly) NSUInteger length;
 + (instancetype)stringWithFormat:(NSString *)format, ...;
@@ -141,6 +150,7 @@ typedef struct {
 
 @interface NSDictionary<__covariant KeyType, __covariant ObjectType> : NSObject <NSFastEnumeration>
 + (instancetype)dictionary;
++ (instancetype)dictionaryWithContentsOfFile:(NSString *)path;
 + (instancetype)dictionaryWithObjects:(const id [])objects
                               forKeys:(const id [])keys
                                 count:(NSUInteger)count;
@@ -153,10 +163,6 @@ typedef struct {
 - (void)setObject:(ObjectType)object forKey:(KeyType)key;
 - (void)setObject:(ObjectType)object forKeyedSubscript:(KeyType)key;
 - (void)removeObjectForKey:(KeyType)key;
-@end
-
-@interface NSSet<__covariant ObjectType> : NSObject <NSFastEnumeration>
-@property (readonly) NSUInteger count;
 @end
 
 @interface NSNumber : NSObject
@@ -254,6 +260,8 @@ CGFloat CGRectGetWidth(CGRect rect);
 CGFloat CGRectGetHeight(CGRect rect);
 BOOL CGRectEqualToRect(CGRect a, CGRect b);
 BOOL CGPointEqualToPoint(CGPoint a, CGPoint b);
+size_t CGImageGetWidth(CGImageRef image);
+size_t CGImageGetHeight(CGImageRef image);
 UIEdgeInsets UIEdgeInsetsMake(CGFloat top, CGFloat left, CGFloat bottom, CGFloat right);
 BOOL UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsets a, UIEdgeInsets b);
 CGAffineTransform CGAffineTransformMakeScale(CGFloat sx, CGFloat sy);
@@ -276,7 +284,9 @@ extern const CGAffineTransform CGAffineTransformIdentity;
 @property CGSize shadowOffset;
 @property CGPathRef shadowPath;
 @property BOOL masksToBounds;
+@property (copy) NSString *cornerCurve;
 - (void)addSublayer:(CALayer *)layer;
+- (void)addAnimation:(id)animation forKey:(NSString *)key;
 - (void)removeAllAnimations;
 @end
 
@@ -306,6 +316,7 @@ typedef NSUInteger UIAccessibilityTraits;
 #define UIAccessibilityTraitButton ((UIAccessibilityTraits)(1ULL << 0))
 
 typedef NS_OPTIONS(NSUInteger, UIControlEvents) {
+    UIControlEventTouchUpInside = 1 << 6,
     UIControlEventValueChanged = 1 << 12,
 };
 
@@ -361,6 +372,45 @@ typedef NSString *UIFontTextStyle;
 #define UIFontTextStyleFootnote ((UIFontTextStyle)@"UIFontTextStyleFootnote")
 #define UITableViewAutomaticDimension ((CGFloat)-1.0)
 
+typedef NSUInteger UIViewAutoresizing;
+#define UIViewAutoresizingFlexibleWidth ((UIViewAutoresizing)(1 << 1))
+#define UIViewAutoresizingFlexibleHeight ((UIViewAutoresizing)(1 << 4))
+
+typedef NS_ENUM(NSInteger, UIViewContentMode) {
+    UIViewContentModeScaleAspectFill,
+    UIViewContentModeScaleAspectFit,
+    UIViewContentModeCenter,
+};
+
+typedef NS_ENUM(NSInteger, NSTextAlignment) {
+    NSTextAlignmentCenter,
+};
+
+typedef NS_ENUM(NSInteger, NSLineBreakMode) {
+    NSLineBreakByTruncatingTail,
+};
+
+typedef NS_OPTIONS(NSUInteger, UIControlState) {
+    UIControlStateNormal = 0,
+};
+
+typedef NS_ENUM(NSInteger, UIButtonType) {
+    UIButtonTypeCustom,
+    UIButtonTypeSystem,
+};
+
+typedef NS_ENUM(NSInteger, UIImageSymbolWeight) {
+    UIImageSymbolWeightBold,
+};
+
+typedef NS_ENUM(NSInteger, UIBlurEffectStyle) {
+    UIBlurEffectStyleSystemChromeMaterialDark,
+};
+
+typedef CGFloat UIFontWeight;
+#define UIFontWeightMedium ((UIFontWeight)0.23)
+#define UIFontWeightBold ((UIFontWeight)0.40)
+
 BOOL UIAccessibilityIsReduceMotionEnabled(void);
 
 extern NSString *const UIApplicationDidBecomeActiveNotification;
@@ -374,12 +424,14 @@ extern NSString *const UISceneDidActivateNotification;
 + (UIColor *)secondaryLabelColor;
 + (UIColor *)systemGroupedBackgroundColor;
 + (UIColor *)systemBlueColor;
++ (UIColor *)systemGreenColor;
 + (UIColor *)colorWithWhite:(CGFloat)white alpha:(CGFloat)alpha;
 @property (readonly) CGColorRef CGColor;
 @end
 
 @interface UIFont : NSObject
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style;
++ (UIFont *)systemFontOfSize:(CGFloat)size weight:(UIFontWeight)weight;
 @end
 
 @interface UIBezierPath : NSObject
@@ -400,6 +452,9 @@ extern NSString *const UISceneDidActivateNotification;
 @property (strong) UIColor *backgroundColor;
 @property (getter=isUserInteractionEnabled) BOOL userInteractionEnabled;
 @property (getter=isOpaque) BOOL opaque;
+@property UIViewAutoresizing autoresizingMask;
+@property BOOL clipsToBounds;
+@property (strong) UIColor *tintColor;
 @property (readonly) CALayer *layer;
 @property (readonly, weak) UIView *superview;
 @property (readonly) UIWindow *window;
@@ -412,13 +467,17 @@ extern NSString *const UISceneDidActivateNotification;
 - (instancetype)initWithFrame:(CGRect)frame;
 - (void)addSubview:(UIView *)view;
 - (void)addGestureRecognizer:(UIGestureRecognizer *)gestureRecognizer;
+- (void)bringSubviewToFront:(UIView *)view;
 - (void)removeFromSuperview;
 - (void)setNeedsLayout;
 - (void)layoutIfNeeded;
 - (void)layoutSubviews;
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event;
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event;
+- (CGRect)convertRect:(CGRect)rect toView:(UIView *)view;
 - (BOOL)accessibilityActivate;
++ (void)animateWithDuration:(NSTimeInterval)duration
+                 animations:(void (^)(void))animations;
 + (void)animateWithDuration:(NSTimeInterval)duration
                       delay:(NSTimeInterval)delay
                     options:(UIViewAnimationOptions)options
@@ -446,6 +505,8 @@ extern NSString *const UISceneDidActivateNotification;
 @property (strong) UIFont *font;
 @property (strong) UIColor *textColor;
 @property NSInteger numberOfLines;
+@property NSTextAlignment textAlignment;
+@property NSLineBreakMode lineBreakMode;
 @end
 
 @protocol UICoordinateSpace <NSObject>
@@ -578,6 +639,140 @@ extern NSString *const UISceneDidActivateNotification;
 @interface UIPanGestureRecognizer : UIGestureRecognizer
 @property NSUInteger maximumNumberOfTouches;
 - (CGPoint)translationInView:(UIView *)view;
+@end
+
+/* Additional Foundation pieces used by the app switcher. */
+
+@interface NSEnumerator<__covariant ObjectType> : NSObject <NSFastEnumeration>
+@end
+
+@interface NSArray (FHStubExtras)
+- (NSEnumerator *)reverseObjectEnumerator;
+@end
+
+@interface NSMutableArray (FHStubExtras)
+- (void)removeAllObjects;
+- (void)addObjectsFromArray:(NSArray *)array;
+@end
+
+@interface NSString (FHStubExtras)
+@property (readonly) NSString *lastPathComponent;
+- (NSString *)stringByDeletingPathExtension;
+- (NSString *)stringByAppendingPathComponent:(NSString *)component;
+- (NSString *)stringByAppendingString:(NSString *)string;
+@end
+
+@interface NSBundle (FHStubExtras)
++ (NSBundle *)bundleWithPath:(NSString *)path;
+@end
+
+@interface NSMutableSet<ObjectType> : NSSet<ObjectType>
++ (instancetype)set;
+- (void)addObject:(ObjectType)object;
+- (void)removeObject:(ObjectType)object;
+- (BOOL)containsObject:(ObjectType)object;
+@end
+
+@interface NSValue : NSObject
++ (NSValue *)valueWithPointer:(const void *)pointer;
+- (void *)pointerValue;
+@end
+
+@interface NSNull : NSObject
++ (NSNull *)null;
+@end
+
+@interface NSCache<__covariant KeyType, __covariant ObjectType> : NSObject
+- (ObjectType)objectForKey:(KeyType)key;
+- (void)setObject:(ObjectType)obj forKey:(KeyType)key;
+@property NSUInteger countLimit;
+@property NSUInteger totalCostLimit;
+@end
+
+@interface NSFileManager : NSObject
++ (NSFileManager *)defaultManager;
+- (BOOL)fileExistsAtPath:(NSString *)path;
+@end
+
+/* Additional UIKit pieces used by the app switcher. */
+
+@interface UIScreen : NSObject
++ (UIScreen *)mainScreen;
+@property (readonly) CGFloat scale;
+@end
+
+@interface UIImageSymbolConfiguration : NSObject
++ (instancetype)configurationWithPointSize:(CGFloat)pointSize
+                                    weight:(UIImageSymbolWeight)weight;
+@end
+
+@interface UIImage : NSObject
++ (UIImage *)imageWithContentsOfFile:(NSString *)path;
++ (UIImage *)systemImageNamed:(NSString *)name;
++ (UIImage *)systemImageNamed:(NSString *)name
+            withConfiguration:(UIImageSymbolConfiguration *)configuration;
++ (UIImage *)imageNamed:(NSString *)name
+               inBundle:(NSBundle *)bundle
+compatibleWithTraitCollection:(id)traitCollection;
+@property (readonly) CGImageRef CGImage;
+- (void)drawInRect:(CGRect)rect;
+@end
+
+@interface UIImageView : UIView
+- (instancetype)initWithFrame:(CGRect)frame;
+@property (strong) UIImage *image;
+@property UIViewContentMode contentMode;
+@property (strong) UIColor *tintColor;
+@end
+
+@interface UIButton : UIControl
++ (instancetype)buttonWithType:(UIButtonType)type;
+- (void)setImage:(UIImage *)image forState:(UIControlState)state;
+@property (readonly) UIImageView *imageView;
+@end
+
+@interface UIScrollView : UIView
+@property CGSize contentSize;
+@property UIEdgeInsets contentInset;
+@property BOOL showsVerticalScrollIndicator;
+@property BOOL alwaysBounceVertical;
+@end
+
+@interface UIBlurEffect : NSObject
++ (UIBlurEffect *)effectWithStyle:(UIBlurEffectStyle)style;
+@end
+
+@interface UIVisualEffectView : UIView
+- (instancetype)initWithEffect:(UIBlurEffect *)effect;
+@end
+
+@interface UIGraphicsImageRendererFormat : NSObject
++ (instancetype)defaultFormat;
+@property CGFloat scale;
+@property (getter=isOpaque) BOOL opaque;
+@end
+
+@interface UIGraphicsImageRendererContext : NSObject
+@end
+
+@interface UIGraphicsImageRenderer : NSObject
+- (instancetype)initWithSize:(CGSize)size format:(UIGraphicsImageRendererFormat *)format;
+- (UIImage *)imageWithActions:(void (^)(UIGraphicsImageRendererContext *context))actions;
+@end
+
+extern NSString *const kCAMediaTimingFunctionEaseInEaseOut;
+#define kCACornerCurveContinuous ((NSString *)@"continuous")
+
+@interface CAMediaTimingFunction : NSObject
++ (instancetype)functionWithName:(NSString *)name;
+@end
+
+@interface CABasicAnimation : NSObject
++ (instancetype)animationWithKeyPath:(NSString *)path;
+@property (strong) id fromValue;
+@property (strong) id toValue;
+@property NSTimeInterval duration;
+@property (strong) CAMediaTimingFunction *timingFunction;
 @end
 
 #endif /* FH_STUBS_H */

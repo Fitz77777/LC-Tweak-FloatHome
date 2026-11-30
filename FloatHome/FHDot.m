@@ -62,6 +62,7 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
 @property (nonatomic, assign) BOOL hasStoredSide;
 @property (nonatomic, assign) CGFloat storedVertical;
 @property (nonatomic, assign) NSUInteger idleGeneration;
+@property (nonatomic, assign) BOOL menuExpanded;
 
 @end
 
@@ -523,6 +524,36 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
     } completion:nil];
 }
 
+#pragma mark App switcher geometry
+
+- (CGRect)bodyFrameInView:(UIView *)view {
+    if (!view || !_body) {
+        return CGRectZero;
+    }
+    return [_body convertRect:_body.bounds toView:view];
+}
+
+- (BOOL)isOnLeftEdge {
+    UIView *canvas = self.superview;
+    if (!canvas) {
+        return YES;
+    }
+    return self.center.x < CGRectGetMidX(canvas.bounds);
+}
+
+- (void)setMenuExpanded:(BOOL)expanded {
+    if (_menuExpanded == expanded) {
+        return;
+    }
+    _menuExpanded = expanded;
+    self.userInteractionEnabled = !expanded;
+    CGFloat alpha = expanded ? 0.0 : 1.0;
+    [UIView animateWithDuration:expanded ? 0.16 : 0.18
+                     animations:^{
+                         self.body.alpha = alpha;
+                     }];
+}
+
 @end
 
 #pragma mark - Overlay controller
@@ -692,6 +723,10 @@ static CGFloat FHClamp(CGFloat value, CGFloat lower, CGFloat upper) {
     if (!hidden) {
         [self layoutDotAnimated:NO];
     }
+}
+
+- (UIView *)overlayHostView {
+    return self.window.rootViewController.view;
 }
 
 - (void)layoutDotAnimated:(BOOL)animated {

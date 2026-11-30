@@ -27,6 +27,7 @@ xcrun clang \
     "$ROOT"/FloatHome/FHHider.m \
     "$ROOT"/FloatHome/FHPlugin.m \
     "$ROOT"/FloatHome/FHSettings.m \
+    "$ROOT"/FloatHome/FHSwitcher.m \
     -o "$OUT"
 
 file "$OUT"

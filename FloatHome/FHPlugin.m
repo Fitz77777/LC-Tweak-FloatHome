@@ -5,6 +5,7 @@
 #import "FHHider.h"
 #import "FHRuntime.h"
 #import "FHSettings.h"
+#import "FHSwitcher.h"
 
 typedef NS_ENUM(NSInteger, FHPluginMode) {
     FHPluginModeInactive = 0,
@@ -17,6 +18,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
 @property (nonatomic, assign) FHPluginMode mode;
 @property (nonatomic, strong) FHDotController *dotController;
 @property (nonatomic, strong) FHHider *hider;
+@property (nonatomic, strong) FHSwitcher *switcher;
 @property (nonatomic, strong, nullable) NSTimer *hostTimer;
 @property (nonatomic, assign) NSInteger attachAttempts;
 @property (nonatomic, assign) BOOL started;
@@ -74,6 +76,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
           self.mode == FHPluginModeHost ? @"host" : @"guest");
 
     self.hider = [FHHider shared];
+    self.switcher = [[FHSwitcher alloc] init];
     self.dotController = [[FHDotController alloc] init];
     __weak typeof(self) weakSelf = self;
     self.dotController.onTap = ^{
@@ -98,6 +101,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
     }
     if ([self.dotController attach]) {
         self.attachAttempts = 0;
+        [self.switcher dismissImmediately];
         [self applyEnabledState];
         return;
     }
@@ -139,6 +143,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
                                              object:nil
                                               queue:NSOperationQueue.mainQueue
                                          usingBlock:^(NSNotification *note) {
+        [weakSelf.switcher dismissImmediately];
         [weakSelf.dotController setDotHidden:YES];
     }]];
     [observers addObject:[center addObserverForName:FHSettingsDidCloseNotification
@@ -161,6 +166,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
         return;
     }
     if (!self.dotController.attached || !self.dotController.sceneAlive) {
+        [self.switcher dismissImmediately];
         [self tryAttach];
         return;
     }
@@ -181,6 +187,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
     if (!enabled) {
         self.hider.armed = NO;
         [self stopHostTimer];
+        [self.switcher dismissImmediately];
         [self.hider restore];
         return;
     }
@@ -237,6 +244,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
         return;
     }
     [self refreshMultitaskState];
+    [self.switcher refreshIfNeeded];
 }
 
 #pragma mark Actions
@@ -245,9 +253,6 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
     if (!FHPluginEnabled()) {
         [self.dotController.dotView flashUnavailable];
         return;
-    }
-    if (self.mode == FHPluginModeHost) {
-        [self.hider endPeek];
     }
 
     FHExitOutcome outcome = FHExitToLiveContainer();
@@ -283,7 +288,9 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
         [self.dotController.dotView flashUnavailable];
         return;
     }
-    if (![self.hider peekDock]) {
+    UIView *hostView = [self.dotController overlayHostView];
+    if (!hostView || !self.dotController.dotView ||
+        ![self.switcher presentInView:hostView dot:self.dotController.dotView]) {
         [self.dotController.dotView flashUnavailable];
     }
 }
