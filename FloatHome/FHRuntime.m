@@ -6,7 +6,7 @@
 #import <stdlib.h>
 #import <string.h>
 
-NSString *const FHPluginVersion = @"1.2.1";
+NSString *const FHPluginVersion = @"1.2.2";
 NSString *const FHEnabledDefaultsKey = @"FloatHome.enabled";
 NSString *const FHDotSideDefaultsKey = @"FloatHome.dotSide";
 NSString *const FHDotVerticalDefaultsKey = @"FloatHome.dotVertical";

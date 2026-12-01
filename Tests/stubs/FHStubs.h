@@ -121,6 +121,7 @@ typedef struct {
 + (BOOL)respondsToSelector:(SEL)aSelector;
 - (id)valueForKey:(NSString *)key;
 - (void)setValue:(id)value forKey:(NSString *)key;
+- (id)copy;
 @end
 
 @interface NSIndexPath : NSObject
@@ -165,6 +166,7 @@ typedef struct CGImage *CGImageRef;
                                 count:(NSUInteger)count;
 - (ObjectType)objectForKey:(KeyType)key;
 - (ObjectType)objectForKeyedSubscript:(KeyType)key;
+@property (readonly) NSArray<KeyType> *allKeys;
 @end
 
 @interface NSMutableDictionary<KeyType, ObjectType> : NSDictionary<KeyType, ObjectType>

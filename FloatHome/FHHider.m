@@ -72,12 +72,16 @@ static void FHReplaceMethod(Class cls, NSString *selectorName, IMP replacement, 
 @property (nonatomic, weak, nullable) UIView *dockSurface;
 @property (nonatomic, assign) BOOL dockSurfaceWasHidden;
 @property (nonatomic, assign) BOOL dockSurfaceWasInteractive;
+@property (nonatomic, strong, nullable) NSMutableDictionary<NSValue *, NSNumber *> *staleWindowSince;
+@property (nonatomic, strong, nullable) NSMutableSet<NSValue *> *windowsSeenRunning;
+@property (nonatomic, strong, nullable) NSMutableSet<NSValue *> *windowsBeingCleaned;
 
 - (void)scheduleRefresh;
 - (void)applyWindowPass;
 - (void)enforceDockHidden;
 - (void)hideChromeForController:(UIViewController *)controller;
 - (void)captureWindowStateIfNeeded:(UIViewController *)controller;
+- (void)reconcileTerminatedWindows:(NSArray<UIViewController *> *)controllers;
 - (void)hideDockSurface;
 - (void)restoreDockSurface;
 - (void)adoptDockSurface:(UIView *)surface;
@@ -293,6 +297,7 @@ static void FHInstallWindowHook(void) {
     [self installDecoratedSetupHook];
 
     NSArray<UIViewController *> *controllers = FHMultitaskWindowControllers();
+    [self reconcileTerminatedWindows:controllers];
     if (controllers.count == 0) {
         [self setSuppressed:NO];
         return;
@@ -444,6 +449,86 @@ static void FHInstallWindowHook(void) {
     CGFloat radius = view.layer.cornerRadius;
     objc_setAssociatedObject(controller, &FHCornerRadiusStateKey,
                              @(radius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+#pragma mark - Terminated task recovery
+
+// LiveContainer keeps a terminated multitask window in MultitaskDockManager.
+// Its App list then finds that stale window, brings it to the front and never
+// launches a new process. Close the stale window through LC's own manual-close
+// path so the dock entry and the window are both removed.
+- (void)reconcileTerminatedWindows:(NSArray<UIViewController *> *)controllers {
+    if (!self.armed) {
+        return;
+    }
+    if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
+        return;
+    }
+    if (!self.staleWindowSince) {
+        self.staleWindowSince = [NSMutableDictionary dictionary];
+    }
+    if (!self.windowsSeenRunning) {
+        self.windowsSeenRunning = [NSMutableSet set];
+    }
+    if (!self.windowsBeingCleaned) {
+        self.windowsBeingCleaned = [NSMutableSet set];
+    }
+
+    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    NSMutableSet<NSValue *> *current = [NSMutableSet set];
+
+    for (UIViewController *controller in controllers) {
+        NSValue *key = [NSValue valueWithPointer:(__bridge const void *)controller];
+        [current addObject:key];
+        if ([self.windowsBeingCleaned containsObject:key]) {
+            continue;
+        }
+        id scene = FHCallObject(controller, @"appSceneVC");
+        if (!FHObjectResponds(scene, @"isAppRunning")) {
+            continue;
+        }
+        BOOL running = FHCallBool(scene, @"isAppRunning");
+        if (running) {
+            [self.windowsSeenRunning addObject:key];
+            [self.staleWindowSince removeObjectForKey:key];
+            continue;
+        }
+        NSNumber *since = self.staleWindowSince[key];
+        if (!since) {
+            self.staleWindowSince[key] = @(now);
+            continue;
+        }
+        BOOL knownRunning = [self.windowsSeenRunning containsObject:key];
+        NSTimeInterval grace = knownRunning ? 1.0 : 5.0;
+        if (now - since.doubleValue < grace) {
+            continue;
+        }
+        [self.windowsBeingCleaned addObject:key];
+        [self.staleWindowSince removeObjectForKey:key];
+        [self.windowsSeenRunning removeObject:key];
+        id title = FHCallObject(controller, @"title");
+        NSLog(@"[FloatHome] cleaning terminated task %@", title ?: @"?");
+        FHCallVoid(controller, @"closeWindow");
+        // Also run LC's scene cleanup in case the extension never delivered
+        // its own interruption callback; this frees the container registration.
+        FHCallVoid(scene, @"appTerminationCleanUp");
+    }
+
+    for (NSValue *key in [self.staleWindowSince.allKeys copy]) {
+        if (![current containsObject:key]) {
+            [self.staleWindowSince removeObjectForKey:key];
+        }
+    }
+    for (NSValue *key in [self.windowsSeenRunning copy]) {
+        if (![current containsObject:key]) {
+            [self.windowsSeenRunning removeObject:key];
+        }
+    }
+    for (NSValue *key in [self.windowsBeingCleaned copy]) {
+        if (![current containsObject:key]) {
+            [self.windowsBeingCleaned removeObject:key];
+        }
+    }
 }
 
 - (void)hideChromeForController:(UIViewController *)controller {
