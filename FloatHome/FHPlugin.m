@@ -72,7 +72,7 @@ typedef NS_ENUM(NSInteger, FHPluginMode) {
     } else {
         return;
     }
-    NSLog(@"[FloatHome] started %@ %@", FHPluginVersion,
+    NSLog(@"[FloatHome] started %@ (%@) %@", FHPluginVersion, FHPluginBuildCommit,
           self.mode == FHPluginModeHost ? @"host" : @"guest");
 
     self.hider = [FHHider shared];

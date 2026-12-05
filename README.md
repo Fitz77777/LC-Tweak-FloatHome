@@ -47,14 +47,14 @@ FloatHome 会检测这种残留窗口：如果多任务窗口的 `isAppRunning` 
 
 ### A. 只在经典单任务 Guest 里用（不需要开发者开关）
 
-1. 在 LiveContainer 的 Tweaks 页面新建插件文件夹 `FloatHome`，导入 `FloatHome.dylib`。
+1. 在 LiveContainer 的 Tweaks 页面新建插件文件夹 `FloatHome`，导入 `FloatHome-<版本>.dylib`（当前为 `FloatHome-1.0.1.dylib`；文件名带版本号不影响加载，也可以先重命名为 `FloatHome.dylib`）。
 2. 执行 LC 的签名操作。
 3. 在目标 App 的设置里选择 `FloatHome` 插件文件夹，并确保该 App 没有禁用 TweakLoader。
 4. 以经典单任务模式启动，Guest 内出现小白点；单击回 LC 首页，长按进设置。
 
 ### B. 宿主 + 多任务隐藏（推荐完整用法）
 
-1. 先用 A 的方式得到**已签名**的 `FloatHome.dylib`。
+1. 先用 A 的方式得到**已签名**的 FloatHome dylib。
 2. 把签名后的 dylib 复制到 LiveContainer 的全局插件目录：
    - 私有安装：`LiveContainer/Documents/Tweaks/`
    - 共享 App Group 安装：`LiveContainer/Tweaks/`
@@ -62,7 +62,7 @@ FloatHome 会检测这种残留窗口：如果多任务窗口的 `isAppRunning` 
 4. 完全退出并重新打开 LiveContainer。
 5. 首页出现小白点。打开一个多任务窗口后，快捷栏和窗口栏会被收起，只剩小白点；双击圆点会展开运行中 App 的长条。
 
-> 该开发者开关会把全局 Tweaks 目录里的**所有**插件都加载进 LiveContainer 宿主，不只 FloatHome。若宿主无法启动，用「文件」App 删除全局目录里的 `FloatHome.dylib` 后重启。
+> 该开发者开关会把全局 Tweaks 目录里的**所有**插件都加载进 LiveContainer 宿主，不只 FloatHome。若宿主无法启动，用「文件」App 删除全局目录里的 FloatHome dylib 后重启。
 
 > 如果全局目录里的 dylib 没有签名、或 LC 的签名工具不覆盖全局目录，Guest 可能加载失败。此时回到 A 的方式，或在 LC 中重新签名后再复制。
 
@@ -84,11 +84,22 @@ FloatHome 会检测这种残留窗口：如果多任务窗口的 `isAppRunning` 
 
 ## 构建
 
+版本号唯一来源是仓库根目录的 `VERSION`（当前 `1.0.1`）。每次构建都会：
+
+- 把版本号编译进 dylib（设置页和启动日志会显示）；
+- 默认输出文件名带上版本号。
+
 需要 macOS + Xcode 的 iPhoneOS SDK：
 
 ```sh
-sh Build/build.sh dist/FloatHome.dylib
-sh Tests/verify.sh dist/FloatHome.dylib
+sh Build/build.sh
+sh Tests/verify.sh dist/FloatHome-1.0.1.dylib
+```
+
+也可以显式指定输出路径，但文件名必须包含当前版本号：
+
+```sh
+sh Build/build.sh dist/FloatHome-1.0.1.dylib
 ```
 
 在没有 iOS SDK 的机器上可以跑一次仅语法检查（使用 `Tests/stubs` 里的最小桩，不产出二进制）：
@@ -97,7 +108,10 @@ sh Tests/verify.sh dist/FloatHome.dylib
 sh Tests/syntax-check.sh
 ```
 
-GitHub Actions（macOS 15）会在推送到 `main` 时编译并上传 `FloatHome-dylib` artifact，不会自动发布 Release。
+GitHub Actions（macOS 15）：
+
+- 推送到 `main`：编译并上传 artifact `FloatHome-<版本>`（内含 `FloatHome-<版本>.dylib`），不会自动发布 Release。
+- 推送 **与 `VERSION` 一致的 tag**（例如 `1.0.1`）：自动创建 Release，附件名为 `FloatHome-1.0.1.dylib`。tag 与 `VERSION` 不一致时会拒绝发布。
 
 ## 兼容性与限制
 
@@ -127,7 +141,7 @@ GitHub Actions（macOS 15）会在推送到 `main` 时编译并上传 `FloatHome
 
 ## 卸载
 
-1. 删除 `FloatHome.dylib`（或改成 `.disabled` 后缀）。
+1. 删除 FloatHome dylib（`FloatHome-1.0.1.dylib`，或你重命名后的 `FloatHome.dylib`；也可以改成 `.disabled` 后缀）。
 2. 关闭 **Load Tweaks to LiveContainer Itself**（可选）。
 3. 完全重启 LiveContainer。
 

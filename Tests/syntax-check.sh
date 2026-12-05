@@ -4,6 +4,7 @@
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+VERSION="$(cat "$ROOT/VERSION")"
 
 if command -v xcrun >/dev/null 2>&1; then
     echo "syntax: skipped (use Build/build.sh with the real iOS SDK)"
@@ -21,6 +22,7 @@ for source in "$ROOT"/FloatHome/*.m; do
         -fblocks \
         -fobjc-arc \
         -fobjc-runtime=ios-16.0 \
+        "-DFH_BUILD_VERSION=@\"$VERSION\"" \
         -I "$ROOT/Tests/stubs" \
         -include "$ROOT/Tests/stubs/FHStubs.h" \
         -Wall -Wno-nullability-completeness \

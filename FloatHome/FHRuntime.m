@@ -6,7 +6,15 @@
 #import <stdlib.h>
 #import <string.h>
 
-NSString *const FHPluginVersion = @"1.2.2";
+#ifndef FH_BUILD_VERSION
+#define FH_BUILD_VERSION @"1.0.1"
+#endif
+#ifndef FH_BUILD_COMMIT
+#define FH_BUILD_COMMIT @"unknown"
+#endif
+
+NSString *const FHPluginVersion = FH_BUILD_VERSION;
+NSString *const FHPluginBuildCommit = FH_BUILD_COMMIT;
 NSString *const FHEnabledDefaultsKey = @"FloatHome.enabled";
 NSString *const FHDotSideDefaultsKey = @"FloatHome.dotSide";
 NSString *const FHDotVerticalDefaultsKey = @"FloatHome.dotVertical";

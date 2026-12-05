@@ -1,0 +1,54 @@
+name: Release FloatHome
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate version tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(cat VERSION)"
+          if [ "$GITHUB_REF_NAME" != "$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION $VERSION"
+            exit 1
+          fi
+
+      - name: Compile iOS arm64 dylib
+        shell: bash
+        run: sh Build/build.sh
+
+      - name: Verify binary and source contracts
+        shell: bash
+        run: sh Tests/verify.sh "dist/FloatHome-$(cat VERSION).dylib"
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(cat VERSION)"
+          ASSET="dist/FloatHome-$VERSION.dylib"
+          NOTES="FloatHome $VERSION. Import this dylib into LiveContainer and sign it on the Tweaks page before use."
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$ASSET" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$ASSET" \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --latest \
+              --title "FloatHome $VERSION" \
+              --notes "$NOTES"
+          fi
